@@ -27,12 +27,24 @@ The search is IDA* (iterative-deepening A*) guided by the maximum of the
 six resulting lower bounds. The bound never overshoots the true distance,
 so an answer is only reported once a search at that bound has reached the
 goal and every smaller bound has been exhausted: every answer is proven
-optimal by the program's own exact search. A transposition table (largest
-remaining budget already explored per board) and early abandonment of
-children whose partition bound already exceeds the current IDA* bound keep
-the search small without hiding any shorter solution. The depth-first
-search is generated as unrolled Python source at start-up, one
-straight-line handler per tile, purely to avoid per-node loop overhead.
+optimal by the program's own exact search. A transposition table records,
+only after a board's subtree has been explored to exhaustion, a proven
+lower bound on that board's remaining distance; a pruned revisit reports
+a candidate bound derived from that record, so pruning can neither hide a
+shorter solution nor push the next IDA* bound past the optimum. Early
+abandonment of children whose partition bound already exceeds the current
+IDA* bound likewise reports that partition bound as a candidate. The
+depth-first search is generated as unrolled Python source at start-up,
+one straight-line handler per tile that applies the move and recurses
+directly, purely to avoid per-node loop and call overhead.
+
+Boards with Manhattan distance at most 21 are first attempted with an
+exact Manhattan-guided IDA* under a fixed budget of 8,000 search nodes
+(a node count, never a clock); boards it finishes need no tables, and a
+board that exhausts the budget is re-solved by the pattern-database
+search. The program is fully deterministic: no clock, no randomness, no
+hash-order dependence, and no time-based cutoff anywhere, so the same
+input always produces byte-identical output regardless of machine speed.
 
 Each group table is indexed by the five group-tile positions packed as
 nibbles (16^5 = 1,048,576 entries); `tables.txt` holds the nine tables
@@ -40,8 +52,9 @@ lzma-compressed and base64-encoded, unpacked once per run.
 
 ## Running
 
-The program reads the single `/input/<id>.in` file and writes
-`/output/<id>.out` when `/input` is present. Without `/input` it reads
+The program reads the single input file from `MAKEFUN_INPUT_DIR` (or
+`/input`) and writes the matching file in `MAKEFUN_OUTPUT_DIR` (or
+`/output`) when such a directory holds an `.in` file. Otherwise it reads
 boards from stdin and writes answers to stdout, so the brief's sample
 works locally:
 
